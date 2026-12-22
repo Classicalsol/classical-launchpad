@@ -1,0 +1,16 @@
+node_modules
+.local
+.env*
+!.env.example
+test
+test-results
+artifacts
+contracts
+docs
+infra
+hardhat.config.cjs
+scripts/deploy.cjs
+scripts/devnet.cjs
+scripts/dev-server.cjs
+scripts/test-ui.cjs
+scripts/compile-contracts.cjs

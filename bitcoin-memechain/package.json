@@ -1,8 +1,28 @@
 {
-  "name":"bitcoin-memechain",
-  "version":"0.1.0",
-  "private":true,
-  "scripts":{"compile":"hardhat compile","test":"hardhat test","build":"vite build web --outDir ../dist","dev":"vite web"},
-  "dependencies":{"@openzeppelin/contracts":"^5.2.0","ethers":"^6.13.4"},
-  "devDependencies":{"@nomicfoundation/hardhat-ethers":"^3.0.8","dotenv":"^16.4.7","hardhat":"^2.22.18","vite":"^6.0.7"}
+  "name": "bitcoin-memechain",
+  "version": "0.2.0",
+  "private": true,
+  "description": "Bitcoin MemeChain walletless launchpad and verified chain integration",
+  "engines": {
+    "node": "24.x"
+  },
+  "scripts": {
+    "dev": "node scripts/dev-server.cjs",
+    "build": "node scripts/build.cjs",
+    "compile": "node scripts/compile-contracts.cjs",
+    "deploy:contracts": "node scripts/deploy.cjs",
+    "devnet": "node scripts/devnet.cjs",
+    "test": "node --test test/*.test.cjs",
+    "test:ui": "node scripts/test-ui.cjs",
+    "test:infra": "node --test infra/besu/infra.test.cjs"
+  },
+  "dependencies": {
+    "@openzeppelin/contracts": "5.2.0",
+    "ethers": "6.18.0"
+  },
+  "devDependencies": {
+    "ganache": "7.9.2",
+    "solc": "0.8.24",
+    "playwright": "1.57.0"
+  }
 }

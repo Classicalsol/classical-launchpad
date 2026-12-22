@@ -1,0 +1,26 @@
+{
+	email {$ACME_EMAIL}
+	admin off
+}
+
+{$RPC_HOSTNAME} {
+	header {
+		-Server
+		X-Content-Type-Options nosniff
+		Strict-Transport-Security "max-age=31536000"
+	}
+	@rpc path /
+	handle @rpc {
+		reverse_proxy rpc-guard:8080 {
+			header_up X-BMC-Client-IP {remote_host}
+			transport http {
+				dial_timeout 3s
+				response_header_timeout 15s
+			}
+		}
+	}
+	handle {
+		respond "Not found" 404
+	}
+}
+

@@ -1,0 +1,185 @@
+name: bitcoin-memechain-testnet
+
+x-besu: &besu
+  image: ${BESU_IMAGE:-hyperledger/besu:26.11.3}
+  user: "${BESU_UID:?Initialize first}:${BESU_GID:?Initialize first}"
+  restart: unless-stopped
+  init: true
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  tmpfs: ["/tmp:rw,nosuid,size=512m"]
+  mem_limit: 1536m
+  cpus: 1.0
+  pids_limit: 256
+  stop_grace_period: 2m
+  command: [--config-file=/etc/besu/config.toml]
+  environment: &besu-environment
+    JAVA_OPTS: -Xms256m -Xmx768m
+    BESU_NETWORK_ID: ${CHAIN_ID:?Initialize first}
+  logging: &logging
+    driver: json-file
+    options:
+      max-size: 10m
+      max-file: "3"
+
+services:
+  validator1:
+    <<: *besu
+    environment:
+      <<: *besu-environment
+      BESU_P2P_HOST: ${VALIDATOR_1_IP:?Initialize first}
+    volumes:
+      - ./besu.toml:/etc/besu/config.toml:ro
+      - ./.local/genesis.json:/etc/besu/genesis.json:ro
+      - ./.local/static-nodes.json:/etc/besu/static-nodes.json:ro
+      - ./.local/permissions_config.toml:/etc/besu/permissions_config.toml:ro
+      - ./.local/nodes/validator1/key:/etc/besu/key:ro
+      - ./.local/nodes/validator1/data:/var/lib/besu
+    networks:
+      chain:
+        ipv4_address: ${VALIDATOR_1_IP:?Initialize first}
+
+  validator2:
+    <<: *besu
+    environment:
+      <<: *besu-environment
+      BESU_P2P_HOST: ${VALIDATOR_2_IP:?Initialize first}
+    volumes:
+      - ./besu.toml:/etc/besu/config.toml:ro
+      - ./.local/genesis.json:/etc/besu/genesis.json:ro
+      - ./.local/static-nodes.json:/etc/besu/static-nodes.json:ro
+      - ./.local/permissions_config.toml:/etc/besu/permissions_config.toml:ro
+      - ./.local/nodes/validator2/key:/etc/besu/key:ro
+      - ./.local/nodes/validator2/data:/var/lib/besu
+    networks:
+      chain:
+        ipv4_address: ${VALIDATOR_2_IP:?Initialize first}
+
+  validator3:
+    <<: *besu
+    environment:
+      <<: *besu-environment
+      BESU_P2P_HOST: ${VALIDATOR_3_IP:?Initialize first}
+    volumes:
+      - ./besu.toml:/etc/besu/config.toml:ro
+      - ./.local/genesis.json:/etc/besu/genesis.json:ro
+      - ./.local/static-nodes.json:/etc/besu/static-nodes.json:ro
+      - ./.local/permissions_config.toml:/etc/besu/permissions_config.toml:ro
+      - ./.local/nodes/validator3/key:/etc/besu/key:ro
+      - ./.local/nodes/validator3/data:/var/lib/besu
+    networks:
+      chain:
+        ipv4_address: ${VALIDATOR_3_IP:?Initialize first}
+
+  validator4:
+    <<: *besu
+    environment:
+      <<: *besu-environment
+      BESU_P2P_HOST: ${VALIDATOR_4_IP:?Initialize first}
+    volumes:
+      - ./besu.toml:/etc/besu/config.toml:ro
+      - ./.local/genesis.json:/etc/besu/genesis.json:ro
+      - ./.local/static-nodes.json:/etc/besu/static-nodes.json:ro
+      - ./.local/permissions_config.toml:/etc/besu/permissions_config.toml:ro
+      - ./.local/nodes/validator4/key:/etc/besu/key:ro
+      - ./.local/nodes/validator4/data:/var/lib/besu
+    networks:
+      chain:
+        ipv4_address: ${VALIDATOR_4_IP:?Initialize first}
+
+  rpc:
+    <<: *besu
+    mem_limit: 2g
+    environment:
+      <<: *besu-environment
+      JAVA_OPTS: -Xms256m -Xmx1024m
+      BESU_P2P_HOST: ${RPC_NODE_IP:?Initialize first}
+      BESU_RPC_HTTP_ENABLED: "true"
+    volumes:
+      - ./besu.toml:/etc/besu/config.toml:ro
+      - ./.local/genesis.json:/etc/besu/genesis.json:ro
+      - ./.local/static-nodes.json:/etc/besu/static-nodes.json:ro
+      - ./.local/permissions_config.toml:/etc/besu/permissions_config.toml:ro
+      - ./.local/nodes/rpc/key:/etc/besu/key:ro
+      - ./.local/nodes/rpc/data:/var/lib/besu
+    networks:
+      chain:
+        ipv4_address: ${RPC_NODE_IP:?Initialize first}
+
+  rpc-guard:
+    image: ${NODE_IMAGE:-node:24-bookworm-slim}
+    user: "${BESU_UID:?Initialize first}:${BESU_GID:?Initialize first}"
+    restart: unless-stopped
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 256m
+    cpus: 0.5
+    pids_limit: 64
+    command: [node, /app/gateway.cjs]
+    environment:
+      RPC_UPSTREAM: http://rpc:8545
+      RPC_TRUSTED_PROXY_IP: ${CADDY_IP:?Initialize first}
+      RPC_ALLOWED_ORIGINS: ${RPC_ALLOWED_ORIGINS:-}
+      RPC_RATE_PER_SECOND: ${RPC_RATE_PER_SECOND:-10}
+      RPC_BURST: ${RPC_BURST:-30}
+      RPC_BACKEND_TOKEN_FILE: /run/secrets/rpc_backend_token
+      RPC_BACKEND_RATE_PER_SECOND: ${RPC_BACKEND_RATE_PER_SECOND:-80}
+      RPC_BACKEND_BURST: ${RPC_BACKEND_BURST:-800}
+    volumes:
+      - ./gateway.cjs:/app/gateway.cjs:ro
+      - ./.local/rpc-backend-token:/run/secrets/rpc_backend_token:ro
+    ports:
+      - "127.0.0.1:${RPC_LOCAL_PORT:-8545}:8080"
+    depends_on: [rpc]
+    networks:
+      chain:
+        ipv4_address: ${GUARD_CHAIN_IP:?Initialize first}
+      edge:
+        ipv4_address: ${GUARD_EDGE_IP:?Initialize first}
+    logging: *logging
+
+  https:
+    image: ${CADDY_IMAGE:-caddy:2.11.9-alpine}
+    profiles: [public]
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 256m
+    cpus: 0.5
+    pids_limit: 64
+    environment:
+      RPC_HOSTNAME: ${RPC_HOSTNAME:-localhost}
+      ACME_EMAIL: ${ACME_EMAIL:-}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    ports:
+      - "80:80"
+      - "443:443"
+    depends_on: [rpc-guard]
+    networks:
+      edge:
+        ipv4_address: ${CADDY_IP:?Initialize first}
+    logging: *logging
+
+networks:
+  chain:
+    internal: true
+    ipam:
+      config:
+        - subnet: ${CHAIN_SUBNET:?Initialize first}
+  edge:
+    ipam:
+      config:
+        - subnet: ${EDGE_SUBNET:?Initialize first}
+
+volumes:
+  caddy_data:
+  caddy_config:
+
