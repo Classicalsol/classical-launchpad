@@ -5,32 +5,38 @@ import {Ownable2Step} from "@openzeppelin/contracts/access/Ownable2Step.sol";
 import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
 import {MemeToken} from "./MemeToken.sol";
 
-/// @notice Permissionless creator factory. Launch fees go to the treasury.
+/// @notice Permissionless direct launches, plus token creation to a supplied recipient.
+/// @dev Backend relayers must verify paid invoices, finality and recipient before calling createTokenFor.
 contract MemeFactory is Ownable2Step, ReentrancyGuard {
     address payable public treasury;
     uint256 public creationFee;
     uint256 public tokenCount;
-    event TokenCreated(address indexed token, address indexed creator, string name, string symbol, uint256 supply);
+    event TokenCreated(address indexed token, address indexed payer, address indexed recipient, string name, string symbol, uint256 supply);
     event TreasuryUpdated(address indexed oldTreasury, address indexed newTreasury);
     event CreationFeeUpdated(uint256 oldFee, uint256 newFee);
-
-    constructor(address initialOwner, address payable initialTreasury, uint256 initialFee)
-        Ownable(initialOwner)
-    {
+    constructor(address initialOwner, address payable initialTreasury, uint256 initialFee) Ownable(initialOwner) {
         require(initialTreasury != address(0), "Zero treasury");
         require(initialFee <= 10 ether, "Fee too high");
         treasury = initialTreasury;
         creationFee = initialFee;
     }
     function createToken(string calldata name_, string calldata symbol_, uint256 wholeSupply)
-        external payable nonReentrant returns (address)
-    {
+        external payable nonReentrant returns (address) {
+        return _create(name_, symbol_, wholeSupply, msg.sender);
+    }
+    function createTokenFor(string calldata name_, string calldata symbol_, uint256 wholeSupply, address recipient)
+        external payable nonReentrant returns (address) {
+        return _create(name_, symbol_, wholeSupply, recipient);
+    }
+    function _create(string calldata name_, string calldata symbol_, uint256 wholeSupply, address recipient)
+        private returns (address) {
         require(msg.value == creationFee, "Incorrect fee");
-        MemeToken token = new MemeToken(name_, symbol_, wholeSupply, msg.sender);
-        tokenCount += 1;
+        require(recipient != address(0), "Zero recipient");
+        MemeToken token = new MemeToken(name_, symbol_, wholeSupply, recipient);
+        tokenCount++;
         (bool ok,) = treasury.call{value: msg.value}("");
         require(ok, "Treasury payment failed");
-        emit TokenCreated(address(token), msg.sender, name_, symbol_, wholeSupply);
+        emit TokenCreated(address(token), msg.sender, recipient, name_, symbol_, wholeSupply);
         return address(token);
     }
     function setTreasury(address payable next) external onlyOwner {
